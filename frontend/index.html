@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pinpoint Audit — Project Dashboard</title>
+    <meta name="description"
+        content="Dashboard quản trị & audit dự án digital marketing. So sánh Plan vs Actual, chấm điểm chất lượng, và gửi recommendation qua Google Chat.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+
+<body>
+    <!-- Sidebar -->
+    <nav class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">
+                <div class="logo-icon">📌</div>
+                <span class="logo-text">Pinpoint<br><small>Audit</small></span>
+            </div>
+        </div>
+        <ul class="nav-menu">
+            <li class="nav-item active" data-view="overview">
+                <span class="nav-icon">📊</span>
+                <span class="nav-label">Overview</span>
+            </li>
+            <li class="nav-item" data-view="audit">
+                <span class="nav-icon">✅</span>
+                <span class="nav-label">Audit</span>
+            </li>
+            <li class="nav-item" data-view="analysis">
+                <span class="nav-icon">📈</span>
+                <span class="nav-label">Analysis</span>
+            </li>
+            <li class="nav-item" data-view="settings">
+                <span class="nav-icon">⚙️</span>
+                <span class="nav-label">Settings</span>
+            </li>
+        </ul>
+        <div class="sidebar-footer">
+            <div class="sync-status" id="syncStatus">
+                <span class="sync-dot"></span>
+                <span class="sync-text">Not synced</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content" id="mainContent">
+        <!-- Top Bar -->
+        <header class="topbar">
+            <div class="topbar-left">
+                <button class="menu-toggle" id="menuToggle">☰</button>
+                <h1 class="page-title" id="pageTitle">Overview</h1>
+            </div>
+            <div class="topbar-right">
+                <button class="btn btn-primary" id="syncBtn" onclick="syncSheets()">
+                    <span class="btn-icon">🔄</span> Sync Sheets
+                </button>
+                <button class="btn btn-accent" id="auditBtn" onclick="runAudit()">
+                    <span class="btn-icon">🔍</span> Run Audit
+                </button>
+            </div>
+        </header>
+
+        <!-- Views Container -->
+        <div class="content-area" id="contentArea">
+            <!-- OVERVIEW VIEW -->
+            <section class="view active" id="view-overview">
+                <div class="stats-grid" id="statsGrid">
+                    <div class="stat-card glass">
+                        <div class="stat-icon">📁</div>
+                        <div class="stat-info">
+                            <span class="stat-value" id="statProjects">—</span>
+                            <span class="stat-label">Total Projects</span>
+                        </div>
+                    </div>
+                    <div class="stat-card glass">
+                        <div class="stat-icon">💰</div>
+                        <div class="stat-info">
+                            <span class="stat-value" id="statSpend">—</span>
+                            <span class="stat-label">Total Actual Spend</span>
+                        </div>
+                    </div>
+                    <div class="stat-card glass">
+                        <div class="stat-icon">💵</div>
+                        <div class="stat-info">
+                            <span class="stat-value" id="statRevenue">—</span>
+                            <span class="stat-label">Total Revenue</span>
+                        </div>
+                    </div>
+                    <div class="stat-card glass">
+                        <div class="stat-icon">📈</div>
+                        <div class="stat-info">
+                            <span class="stat-value" id="statAchievement">—</span>
+                            <span class="stat-label">Spend Achievement</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Status Distribution -->
+                <div class="row-2col">
+                    <div class="card glass" id="statusDistCard">
+                        <h3 class="card-title">Status Distribution</h3>
+                        <div class="status-bars" id="statusBars">
+                            <div class="status-bar-group">
+                                <div class="status-bar-label">
+                                    <span class="status-dot good"></span> Good (4-5)
+                                    <span class="status-count" id="auditGood">0</span>
+                                </div>
+                                <div class="progress-bar">
+                                    <div class="progress-fill good" id="barGood"></div>
+                                </div>
+                            </div>
+                            <div class="status-bar-group">
+                                <div class="status-bar-label">
+                                    <span class="status-dot average"></span> Average (3)
+                                    <span class="status-count" id="auditAvg">0</span>
+                                </div>
+                                <div class="progress-bar">
+                                    <div class="progress-fill average" id="barAvg"></div>
+                                </div>
+                            </div>
+                            <div class="status-bar-group">
+                                <div class="status-bar-label">
+                                    <span class="status-dot alert"></span> Alert (1-2)
+                                    <span class="status-count" id="auditAlert">0</span>
+                                </div>
+                                <div class="progress-bar">
+                                    <div class="progress-fill alert" id="barAlert"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card glass">
+                        <h3 class="card-title">Plan vs Actual Spend</h3>
+                        <canvas id="overviewChart" height="200"></canvas>
+                    </div>
+                </div>
+
+                <!-- Projects Table -->
+                <div class="card glass">
+                    <div class="card-header">
+                        <h3 class="card-title">All Projects</h3>
+                        <input type="text" class="search-input" id="projectSearch" placeholder="Search projects..."
+                            oninput="filterProjects()">
+                    </div>
+                    <div class="table-wrap">
+                        <table class="data-table" id="projectsTable">
+                            <thead>
+                                <tr>
+                                    <th>Charge Code</th>
+                                    <th>Client</th>
+                                    <th>Plan Spend</th>
+                                    <th>Actual Spend</th>
+                                    <th>Revenue</th>
+                                    <th>Audit</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="projectsBody">
+                                <tr>
+                                    <td colspan="7" class="empty-state">Click "Sync Sheets" to load data</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- AUDIT VIEW -->
+            <section class="view" id="view-audit">
+                <div class="card glass">
+                    <div class="card-header">
+                        <h3 class="card-title">Audit Results — 5-Point Scoring</h3>
+                        <div class="filter-group">
+                            <select id="auditFilter" onchange="filterAudit()">
+                                <option value="all">All</option>
+                                <option value="alert">🔴 Alert (1-2)</option>
+                                <option value="average">🟡 Average (3)</option>
+                                <option value="good">🟢 Good (4-5)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="audit-grid" id="auditGrid">
+                        <div class="empty-state">Run audit to see results</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ANALYSIS VIEW -->
+            <section class="view" id="view-analysis">
+                <div class="stats-grid" id="analysisStats">
+                    <div class="stat-card glass">
+                        <div class="stat-icon">✅</div>
+                        <div class="stat-info">
+                            <span class="stat-value" id="onTrackCount">—</span>
+                            <span class="stat-label">On Track</span>
+                        </div>
+                    </div>
+                    <div class="stat-card glass">
+                        <div class="stat-icon">⚠️</div>
+                        <div class="stat-info">
+                            <span class="stat-value" id="atRiskCount">—</span>
+                            <span class="stat-label">At Risk</span>
+                        </div>
+                    </div>
+                    <div class="stat-card glass">
+                        <div class="stat-icon">🔴</div>
+                        <div class="stat-info">
+                            <span class="stat-value" id="offTrackCount">—</span>
+                            <span class="stat-label">Off Track</span>
+                        </div>
+                    </div>
+                    <div class="stat-card glass clickable" onclick="sendToChat()">
+                        <div class="stat-icon">💬</div>
+                        <div class="stat-info">
+                            <span class="stat-value" style="font-size:1rem">Send to Chat</span>
+                            <span class="stat-label">Google Chat</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card glass">
+                    <h3 class="card-title">Project Rankings & Recommendations</h3>
+                    <div class="table-wrap">
+                        <table class="data-table" id="analysisTable">
+                            <thead>
+                                <tr>
+                                    <th>Status</th>
+                                    <th>Charge Code</th>
+                                    <th>Client</th>
+                                    <th>Spend Var.</th>
+                                    <th>ROI</th>
+                                    <th>Recommendation</th>
+                                </tr>
+                            </thead>
+                            <tbody id="analysisBody">
+                                <tr>
+                                    <td colspan="6" class="empty-state">Sync & analyze to see results</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PROJECT DETAIL VIEW -->
+            <section class="view" id="view-detail">
+                <button class="btn btn-ghost" onclick="showView('overview')">← Back to Overview</button>
+                <div class="detail-header" id="detailHeader">
+                    <h2 id="detailTitle">Project Detail</h2>
+                    <span class="badge" id="detailBadge"></span>
+                </div>
+                <div class="row-2col">
+                    <div class="card glass">
+                        <h3 class="card-title">Spend: Plan vs Actual by Channel</h3>
+                        <canvas id="detailSpendChart" height="250"></canvas>
+                    </div>
+                    <div class="card glass">
+                        <h3 class="card-title">Funnel Metrics by Channel</h3>
+                        <canvas id="detailFunnelChart" height="250"></canvas>
+                    </div>
+                </div>
+                <div class="card glass">
+                    <h3 class="card-title">Monthly Performance Trend</h3>
+                    <canvas id="detailTrendChart" height="200"></canvas>
+                </div>
+            </section>
+
+            <!-- SETTINGS VIEW -->
+            <section class="view" id="view-settings">
+                <!-- Add New Sheet -->
+                <div class="card glass">
+                    <h3 class="card-title">➕ Add Google Sheet</h3>
+                    <p style="color:var(--text-muted);font-size:13px;margin-bottom:16px">
+                        Paste a Google Sheet ID or full URL. Each sheet represents one (or more) project dashboards.
+                    </p>
+                    <div class="form-row">
+                        <div class="form-group" style="flex:2">
+                            <label class="form-label">Sheet ID or URL *</label>
+                            <input type="text" class="form-input" id="newSheetId"
+                                placeholder="1MGj-hmPk5tnA7Tt2UvhTlSLaQ6-0gzYC0pYi7pmTqvU or full URL">
+                        </div>
+                        <div class="form-group" style="flex:1">
+                            <label class="form-label">Sheet Name</label>
+                            <input type="text" class="form-input" id="newSheetName" placeholder="e.g. PNJ Campaigns Q1">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group" style="flex:1">
+                            <label class="form-label">Plan Tab Name</label>
+                            <input type="text" class="form-input" id="newPlanTab" placeholder="KPIs" value="KPIs">
+                        </div>
+                        <div class="form-group" style="flex:1">
+                            <label class="form-label">Actual Tab Name</label>
+                            <input type="text" class="form-input" id="newActualTab" placeholder="Raw Data"
+                                value="Raw Data">
+                        </div>
+                        <div class="form-group" style="flex:0;align-self:flex-end">
+                            <button class="btn btn-primary" onclick="addSheet()" style="white-space:nowrap">
+                                <span class="btn-icon">➕</span> Add Sheet
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Registered Sheets List -->
+                <div class="card glass">
+                    <div class="card-header">
+                        <h3 class="card-title">📋 Registered Sheets</h3>
+                        <div style="display:flex;gap:8px">
+                            <button class="btn btn-accent" onclick="syncAllSheets()">
+                                <span class="btn-icon">🔄</span> Sync All
+                            </button>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="data-table" id="sheetsTable">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Sheet ID</th>
+                                    <th>Plan Tab</th>
+                                    <th>Actual Tab</th>
+                                    <th>Projects</th>
+                                    <th>Last Synced</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sheetsBody">
+                                <tr>
+                                    <td colspan="7" class="empty-state">No sheets registered yet. Add one above ☝️</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Google Chat Webhook -->
+                <div class="card glass">
+                    <h3 class="card-title">💬 Google Chat Integration</h3>
+                    <div class="form-group">
+                        <label class="form-label">Webhook URL</label>
+                        <input type="text" class="form-input" id="webhookInput"
+                            placeholder="https://chat.googleapis.com/v1/spaces/...">
+                    </div>
+                    <button class="btn btn-primary" onclick="saveSettings()">Save Webhook</button>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Toast Notification -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <p class="loading-text" id="loadingText">Loading...</p>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+
+</html>
